@@ -1,0 +1,13 @@
+{
+  "name": "daryls-food",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.cjs",
+    "shoot": "node scripts/shoot.cjs && node scripts/build.cjs",
+    "test": "node scripts/test.cjs",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": { "react": "19.2.8", "react-dom": "19.2.8", "react-icons": "5.7.0" },
+  "devDependencies": { "@types/react": "^19", "@types/react-dom": "^19", "esbuild": "0.28.2", "playwright": "1.63.0", "tailwindcss": "4.3.3", "typescript": "^6.0.3" }
+}
