@@ -6,7 +6,7 @@ import { foodNodes } from './food';
 import { tableSpots } from '../data/tables';
 
 export interface Table { id: string; seats: number; pos: V3; kind: 'table' | 'booth'; min: V3; max: V3 }
-export interface Restaurant { scene: Scene; tables: Table[]; glows: Node[]; doors: (open: number) => void; signNodes: Node[]; obstacles: [number, number, number, number][] }
+export interface Restaurant { scene: Scene; tables: Table[]; glows: Node[]; doors: (open: number) => void; signNodes: Node[]; dancerNodes: Node[]; animateDancer: (time: number) => void; obstacles: [number, number, number, number][] }
 
 const M: Record<string, Material> = {
   floor: { map: 'floor', tile: 0.45, rough: 0.2, reflect: 0.55 }, asphalt: { map: 'asphalt', tile: 0.4, rough: 0.55 },
@@ -44,6 +44,62 @@ export function lettering(text: string, height: number, radius: number): Geo {
     x += (gl?.w ?? 1) + gap;
   }
   return g;
+}
+
+function makeDancer(x: number, z: number) {
+  const nodes: Node[] = [];
+  const part = (geo: Geo, color: string, rough = 0.5) => {
+    const node: Node = { geo, mat: { color, rough, cast: false }, model: trs(), visible: false };
+    nodes.push(node);
+    return node;
+  };
+  const torso = part(ellipsoid(0.27, 0.37, 0.18), '#e96824', 0.44);
+  const waist = part(box(0.34, 0.12, 0.22, 0.045), '#24202a', 0.62);
+  const neck = part(cylinder(0.075, 0.075, 0.13, 14), '#89583f', 0.65);
+  const head = part(ellipsoid(0.205, 0.225, 0.19, 20), '#89583f', 0.65);
+  const hair = part(ellipsoid(0.21, 0.105, 0.195, 20), '#171312', 0.72);
+  const nose = part(ellipsoid(0.035, 0.05, 0.04, 12), '#a66d4d', 0.65);
+  const eyeL = part(ellipsoid(0.022, 0.024, 0.016, 10), '#171312', 0.7);
+  const eyeR = part(ellipsoid(0.022, 0.024, 0.016, 10), '#171312', 0.7);
+  const armL = part(cylinder(0.075, 0.068, 0.5, 14), '#e96824', 0.48);
+  const armR = part(cylinder(0.075, 0.068, 0.5, 14), '#e96824', 0.48);
+  const handL = part(ellipsoid(0.085, 0.085, 0.085, 12), '#89583f', 0.65);
+  const handR = part(ellipsoid(0.085, 0.085, 0.085, 12), '#89583f', 0.65);
+  const legL = part(cylinder(0.105, 0.09, 0.52, 14), '#25222b', 0.62);
+  const legR = part(cylinder(0.105, 0.09, 0.52, 14), '#25222b', 0.62);
+  const shoeL = part(box(0.17, 0.11, 0.28, 0.045), '#f3e5c8', 0.34);
+  const shoeR = part(box(0.17, 0.11, 0.28, 0.045), '#f3e5c8', 0.34);
+
+  const animate = (time: number) => {
+    const beat = time * 3.4;
+    const step = Math.sin(beat);
+    const bounce = (Math.sin(beat * 2) + 1) * 0.055;
+    const sway = Math.sin(beat) * 0.15;
+    torso.model = trs([x + sway * 0.25, 1.08 + bounce, z], [0, Math.sin(beat * 0.5) * 0.16, Math.sin(beat * 0.7) * 0.055]);
+    waist.model = trs([x + sway * 0.2, 0.79 + bounce * 0.35, z]);
+    neck.model = trs([x + sway * 0.3, 1.46 + bounce, z]);
+    const hx = x + sway * 0.5;
+    head.model = trs([hx, 1.66 + bounce, z], [0, Math.sin(beat * 0.65) * 0.16, 0]);
+    hair.model = trs([hx, 1.82 + bounce, z - 0.01], [0, Math.sin(beat * 0.65) * 0.16, 0]);
+    nose.model = trs([hx, 1.65 + bounce, z + 0.188]);
+    eyeL.model = trs([hx - 0.073, 1.70 + bounce, z + 0.174]);
+    eyeR.model = trs([hx + 0.073, 1.70 + bounce, z + 0.174]);
+    const arm = (side: number, angle: number, limb: Node, hand: Node) => {
+      const sx = x + side * 0.29 + sway * 0.2, sy = 1.22 + bounce;
+      limb.model = trs([sx, sy, z], [0, 0, angle]);
+      hand.model = trs([sx + Math.sin(angle) * 0.25, sy - Math.cos(angle) * 0.25, z]);
+    };
+    arm(-1, -0.15 + step * 0.85, armL, handL);
+    arm(1, 0.15 - step * 0.85, armR, handR);
+    const stride = step * 0.09;
+    const legAngleL = step * 0.22, legAngleR = -step * 0.22;
+    legL.model = trs([x - 0.13, 0.45 + bounce * 0.2, z + stride], [legAngleL, 0, legAngleL * 0.35]);
+    legR.model = trs([x + 0.13, 0.45 + bounce * 0.2, z - stride], [legAngleR, 0, legAngleR * 0.35]);
+    shoeL.model = trs([x - 0.13 + Math.sin(legAngleL) * 0.22, 0.11 + bounce * 0.15, z + stride + 0.08], [0, 0, legAngleL * 0.25]);
+    shoeR.model = trs([x + 0.13 + Math.sin(legAngleR) * 0.22, 0.11 + bounce * 0.15, z - stride + 0.08], [0, 0, legAngleR * 0.25]);
+  };
+  animate(0);
+  return { nodes, animate };
 }
 
 export function buildRestaurant(): Restaurant {
@@ -185,6 +241,8 @@ export function buildRestaurant(): Restaurant {
   for (const [id, x] of [['daryl-signature', -0.9], ['fries', -0.3], ['cola', 0.25]] as const) {
     const { nodes } = foodNodes(id); const m = trs([x, 1.16, -8.1], [0, 0, 0], 0.19); nodes.forEach(n => (n.model = m)); extra.push(...nodes);
   }
+  const dancer = makeDancer(0, 2.55);
+  extra.push(...dancer.nodes);
 
   function register(id: string, seats: number, x: number, z: number, hw: number, hd: number, kind: 'table' | 'booth') {
     tables.push({ id, seats, pos: [x, 0.8, z], kind, min: [x - hw, 0, z - hd], max: [x + hw, 1.3, z + hd] });
@@ -244,5 +302,5 @@ export function buildRestaurant(): Restaurant {
     nodes, lights: merged, sunDir: [0.22, 0.93, 0.3], sunColor: [0.55, 0.48, 0.42], sky: [0.16, 0.14, 0.135], ground: [0.085, 0.052, 0.032],
     shadowCenter: [0, 1, 0], shadowSize: 13, background: [0.008, 0.008, 0.014], exposure: 1.05, envPower: 0.3, fog: 0.012,
   };
-  return { scene, tables, glows, doors, signNodes, obstacles };
+  return { scene, tables, glows, doors, signNodes, dancerNodes: dancer.nodes, animateDancer: dancer.animate, obstacles };
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LuVolume2, LuVolumeX, LuShoppingBag, LuSparkles, LuGauge, LuCompass, LuArmchair, LuBookOpen, LuChefHat, LuArrowRight } from 'react-icons/lu';
+import { LuVolume2, LuVolumeX, LuShoppingBag, LuSparkles, LuGauge, LuCompass, LuArmchair, LuBookOpen, LuChefHat, LuArrowRight, LuMusic2 } from 'react-icons/lu';
 import { World } from '../engine/world';
 import { setSound, play } from '../audio/sound';
 import { Btn, img } from './common';
@@ -16,6 +16,7 @@ const weak = () => matchMedia('(pointer: coarse)').matches || innerWidth < 800 |
 
 export function App() {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const songVideo = useRef<HTMLVideoElement>(null);
   const [world, setWorld] = useState<World | null>(null);
   const [is3D, setIs3D] = useState(() => !/[?&#]2d\b/.test(location.search + location.hash));
   const [low, setLow] = useState(weak);
@@ -23,6 +24,7 @@ export function App() {
   const [panel, setPanel] = useState<Panel>(null);
   const [tables, setTables] = useState(false);
   const [sound, setSoundState] = useState(false);
+  const [songPlaying, setSongPlaying] = useState(false);
   const [toast, setToast] = useState('');
   const [tour_, setTour] = useState(0); // remounts the tour overlay when the visitor goes back to the entrance view
   const [selected, setSelected] = useState<string | null>(null);
@@ -54,6 +56,7 @@ export function App() {
   };
   useEffect(() => { if (world) world.onPick = id => openTables(id); });
   useEffect(() => { world?.setTables(tables ? selected : null, taken); }, [world, tables, selected, taken]);
+  useEffect(() => { world?.setDancing(songPlaying); }, [world, songPlaying]);
   useEffect(() => { if (world) world.paused = panel !== null; if (world && !panel) world.invalidate(); }, [world, panel]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2600); return () => clearTimeout(t); }, [toast]);
   useEffect(() => {
@@ -78,6 +81,12 @@ export function App() {
   const open = (a: string) => (a === 'tables' ? openTables() : setPanel(a as Panel));
   const add = (item: CartItem) => { setCart(addToCart(cart, item)); setToast('Ajouté au panier'); };
   const toggleSound = () => { setSound(!sound); setSoundState(!sound); };
+  const toggleSong = () => {
+    const video = songVideo.current;
+    if (!video) return;
+    if (video.paused) void video.play().catch(() => setToast('Impossible de lire la chanson.'));
+    else video.pause();
+  };
 
   const nav: [string, string, any, boolean, () => void][] = [
     ['tour', 'Visite', LuCompass, !panel && !tables, tour],
@@ -96,6 +105,7 @@ export function App() {
   return (
     <main className="relative h-full w-full overflow-hidden">
       <canvas ref={canvas} className={'absolute inset-0 h-full w-full touch-none ' + (is3D ? '' : 'hidden')} aria-label="Restaurant Daryl’s Food en 3D" />
+      <video ref={songVideo} src="assets/media/dune-chance.mp4" loop playsInline preload="none" onPlay={() => setSongPlaying(true)} onPause={() => setSongPlaying(false)} className="pointer-events-none absolute h-px w-px opacity-0" aria-hidden="true" tabIndex={-1} />
 
       {/* 2D fallback scenery */}
       {!is3D && phase !== 'loading' && (
@@ -116,6 +126,7 @@ export function App() {
           {phase === 'inside' && <nav aria-label="Navigation principale" className="hidden gap-1 rounded-full border border-cream/10 bg-coal/80 p-1 backdrop-blur lg:flex">{navButtons(false)}</nav>}
           <div className="flex items-center gap-2">
             {is3D && world && <button type="button" className="icon-btn" title={low ? 'Qualité éco — passer en HD' : 'Qualité HD — passer en éco'} aria-label={low ? 'Activer la qualité haute' : 'Activer le mode éco'} onClick={() => world.setLow(!low)}>{low ? <LuGauge /> : <LuSparkles />}</button>}
+            <button type="button" className={'icon-btn ' + (songPlaying ? 'text-flame' : '')} aria-pressed={songPlaying} aria-label={songPlaying ? "Mettre la chanson en pause" : "Lancer la chanson"} title="D'une chance" onClick={toggleSong}><LuMusic2 /></button>
             <button type="button" className="icon-btn" aria-pressed={sound} aria-label={sound ? 'Couper le son' : 'Activer le son'} onClick={toggleSound}>{sound ? <LuVolume2 /> : <LuVolumeX />}</button>
             <button type="button" className="icon-btn relative" data-nav="cart" aria-label={`Panier, ${count} article(s)`} onClick={() => setPanel('cart')}>
               <LuShoppingBag />{count > 0 && <span key={count} className="badge">{count}</span>}

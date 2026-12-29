@@ -30,6 +30,7 @@ export class World {
   private keys = new Set<string>(); private raf = 0; private last = performance.now(); private drag?: { x: number; y: number; moved: number };
   private frames = 0; private slow = 0; private dirty = 3; private lastKey = ''; private roofOn = true; paused = false; low = false; view = 'hall';
   private selected: string | null = null; private hover: string | null = null; private taken = new Set<string>();
+  dancing = false; private danceFrame = 0;
   onPick: (id: string) => void = () => {}; onFrame: () => void = () => {}; onQuality: (low: boolean) => void = () => {};
   private cleanup: (() => void)[] = [];
 
@@ -66,6 +67,12 @@ export class World {
   }
   setLow(low: boolean) { this.low = low; this.autoQuality = false; this.r.setQuality(low ? LOW : HIGH); this.dirty = 3; this.onQuality(low); }
 
+  setDancing(active: boolean) {
+    this.dancing = active;
+    this.rest.dancerNodes.forEach(n => { n.visible = active; });
+    if (active) this.rest.animateDancer(performance.now() / 1000);
+    this.dirty = 2;
+  }
   invalidate() { this.dirty = 2; }
   /** Used by the on-screen arrows on touch devices. */
   hold(code: string, on: boolean) { if (on) this.keys.add(code); else this.keys.delete(code); }
@@ -161,6 +168,11 @@ export class World {
       const f = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'), s = k('KeyD', 'KeyD') - k('KeyA', 'KeyA'), turn = k('ArrowLeft', 'KeyQ') - k('ArrowRight', 'KeyE');
       if (f || s) this.step(f * dt * 3.2, s * dt * 3.2);
       if (turn) this.look(turn * dt * 1.6, 0);
+    }
+    if (this.dancing && this.mode !== 'outside' && t - this.danceFrame >= 33) {
+      this.danceFrame = t;
+      this.rest.animateDancer(t / 1000);
+      this.dirty = Math.max(this.dirty, 1);
     }
     // subtle parallax following the mouse
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches || this.mode === 'tables' || matchMedia('(pointer: coarse)').matches;
